@@ -219,10 +219,10 @@ All display dates and date filters use `Asia/Kolkata` (`+05:30`):
 - A sale recorded at `2026-12-08T19:00:00Z` corresponds to `2026-12-09 00:30:00 IST` and displays as `9 December 2026`.
 - Dashboard "Units Sold (Last 7 Days)" computes today's IST calendar date (`en-CA` in `Asia/Kolkata`) and spans `[today_IST - 6 days 00:00:00+05:30, today_IST 23:59:59.999+05:30]`.
 
-## 18. Concurrency Protection
+## 18. Concurrency Protection & Standalone Fallback
 
 - **Replica Set Mode (Primary):** `movementController.js` runs a MongoDB ACID transaction (`session.withTransaction`) with a conditional atomic `Product.findOneAndUpdate` verifying `owner`, exact pre-update `quantity` & `stockValue` (Compare-And-Swap), and `quantity >= requestedQty`. Under simultaneous `Promise.all([saleOf5(), saleOf5()])`, WiredTiger detects the `WriteConflict` (`TransientTransactionError`), retries the losing transaction against the updated snapshot (`quantity: 0`), and rejects it with HTTP `400 Insufficient stock`.
-- **Standalone Fallback:** Uses a single atomic conditional aggregation-pipeline `Product.findOneAndUpdate({ _id, owner, quantity: { $gte: qty } }, pipeline, { new: false })` so MongoDB's per-document write lock guarantees at most one concurrent sale succeeds.
+- **Standalone Fallback & Limitations:** When connected to a standalone `mongod` without a replica set (`supportsTransactions() === false`), StockSmart uses a single atomic conditional aggregation-pipeline `Product.findOneAndUpdate({ _id, owner, quantity: { $gte: qty } }, pipeline, { new: false })` so concurrent sales cannot oversell. If `Movement.create` subsequently fails, a compensating `$inc` rollback reverts the `Product` delta. However, standalone MongoDB does **not** provide multi-document ACID snapshots, so a crash between `findOneAndUpdate` and `Movement.create` cannot be rolled back automatically. Production deployments must use a MongoDB replica set (e.g., MongoDB Atlas).
 
 ## 19. Adjustment Valuation Policy
 
@@ -230,22 +230,27 @@ All display dates and date filters use `Asia/Kolkata` (`+05:30`):
 - **Positive Adjustment (`quantity > 0`) with existing stock (`quantity > 0`):** Adds stock value at the current weighted-average cost: `addedValue = roundHalfUp(stockValue × quantity, oldQuantity)`.
 - **Positive Adjustment on empty stock (`quantity === 0`):** Adds `quantity` units with `0` stock value (`stockValue` remains `0`).
 
-## 20. Acceptance Test Results
+## 20. Acceptance & Audit Test Results
 
-Executed automated acceptance suite (`cd server && npm test`) against `MongoMemoryReplSet` (WiredTiger):
+Executed automated acceptance suites against `MongoMemoryReplSet` (`cd server && npm test`) and standalone `MongoMemoryServer` (`cd server && npm run test:standalone`):
 
 | Test | Scenario | Status |
 | --- | --- | --- |
 | **Test A** | SKU validation (`ELE-0042-3`, `STA-1907-2`, `ACC-0008-3`, `ELE-0016-X` valid; `ELE-0042-4`, `STA-0042-3` rejected `400`) | **PASSED** |
-| **Test B** | Costing & GST (10@₹100, 5@₹130 → sell 6: taxable ₹762.71, GST ₹137.29, COGS ₹660, profit ₹102.71; 3@₹122 → ₹1,356; sell 13 rejected `400`) | **PASSED** |
+| **Test B** | Costing, GST & mass-assignment protection (10@₹100, 5@₹130 → sell 6: taxable ₹762.71, GST ₹137.29, COGS ₹660, profit ₹102.71; 3@₹122 → ₹1,356; sell 13 rejected `400`; tampered `quantity`/`stockValue` ignored) | **PASSED** |
 | **Test C** | Concurrent sales `Promise.all([saleOf5(), saleOf5()])` when stock is 5 (1 succeeds `201`, 1 fails `400`, final qty `0`, 1 movement) | **PASSED** |
 | **Test D** | Timezone (`2026-12-08T19:00:00Z` displays as `9 December 2026` IST and matches `2026-12-09` IST filter) | **PASSED** |
 | **Test E** | Low stock (`qty=5, threshold=5` not low; `qty=4` low; `qty=6` not low) | **PASSED** |
 | **Test F** | Multi-owner isolation (Owner A cannot view, edit, delete, or move Owner B products) | **PASSED** |
 | **Test G** | Cascade deletion (deleting product removes its movements; other owners unaffected) | **PASSED** |
 | **Test H** | Auth (register, duplicate email `400`, bcrypt hash, login JWT, wrong password `401`, missing/invalid token `401`) | **PASSED** |
-| **Bonus** | Adjustment valuation policy + Dashboard stats + Indian INR formatting (`₹12,34,567.50`) | **PASSED** |
+| **Adjustment & Stats** | Adjustment valuation policy + Dashboard stats + Indian INR formatting (`₹12,34,567.50`) | **PASSED** |
+| **Admin Seeder** | Idempotent admin seeding + admin login (`role: "admin"`, no password hash returned) | **PASSED** |
+| **Standalone Suite** | `npm run test:standalone`: costing/GST, compensating rollback on `Movement.create` error, concurrent sales, cascade delete (`4/4`) | **PASSED** |
 
 - **Frontend Build Verification (`cd client && npm run build`):** **PASSED** (Vite production bundle built cleanly).
-- **Live Vite Proxy & API Smoke Check:** **PASSED** (`http://localhost:5173/api/health` and `/api/auth/register` verified against live Express + MongoDB `rs0`).
-- **Live Browser / 375px Visual Run:** **Not executed** (Chrome remote debugging `DevToolsActivePort` was not enabled in this environment).
+- **Automated Headless Chrome UI & Responsive Audit:** **PASSED** across `1366×900`, `768×1024`, and `375×812` with zero horizontal overflow and zero unexpected console errors (login, eye toggle, admin badge, logout, registration, SKU validation error, product edit, stock in/sale/adjustment, movement filters, sales report, dashboard, mobile drawer, mid-session `401` redirect, delete confirmation).
+
+## 21. Vercel Deployment Notes
+
+`vercel.json` and `api/index.js` configure Vercel to build `client/dist` and route `/api/*` to the Express serverless handler. Configure `MONGODB_URI` (a cloud MongoDB Atlas replica-set URI) and `JWT_SECRET` (plus optional `ADMIN_*` and `CLIENT_ORIGIN`) in Vercel Project Environment Variables before deploying.
