@@ -32,9 +32,16 @@ export default function Header({ title, onMenuClick }) {
               <User className="h-3.5 w-3.5" />
             </div>
             <div className="hidden text-left md:block">
-              <p className="max-w-[140px] truncate text-xs font-semibold leading-tight text-navy-900">
-                {user?.name}
-              </p>
+              <div className="flex items-center gap-1.5">
+                <p className="max-w-[140px] truncate text-xs font-semibold leading-tight text-navy-900">
+                  {user?.name}
+                </p>
+                {user?.role === 'admin' && (
+                  <span className="rounded bg-navy-800 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">
+                    Admin
+                  </span>
+                )}
+              </div>
               <p className="max-w-[140px] truncate text-[11px] leading-tight text-slate-500">
                 {user?.email}
               </p>

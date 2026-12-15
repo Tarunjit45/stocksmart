@@ -15,7 +15,7 @@ async function startLocalReplicaSet() {
   const child = spawn(
     binaryPath,
     ['--port', '27017', '--bind_ip', '127.0.0.1', '--dbpath', dbPath, '--replSet', 'rs0'],
-    { stdio: ['ignore', 'pipe', 'pipe'] }
+    { stdio: 'ignore' }
   );
 
   child.on('exit', (code) => {

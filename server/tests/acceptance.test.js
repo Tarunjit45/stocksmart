@@ -13,6 +13,7 @@ const User = require('../models/User');
 const Product = require('../models/Product');
 const Movement = require('../models/Movement');
 const { formatINR } = require('../utils/money');
+const { seedAdmin } = require('../utils/seedAdmin');
 
 let replSet;
 let server;
@@ -552,6 +553,29 @@ async function runTests() {
     assert.ok(typeof statsRes.body.data.stats.totalStockValue === 'number');
     assert.ok(typeof statsRes.body.data.stats.totalProfit === 'number');
     assert.ok(typeof statsRes.body.data.stats.unitsSoldLast7Days === 'number');
+  });
+
+  await test('Admin Account Seeding & Login', async () => {
+    process.env.ADMIN_NAME = 'StockSmart Admin';
+    process.env.ADMIN_SHOP_NAME = 'StockSmart HQ';
+    process.env.ADMIN_EMAIL = 'admin@stocksmart.local';
+    process.env.ADMIN_PASSWORD = 'AdminPassword123';
+
+    const seeded1 = await seedAdmin();
+    assert.ok(seeded1);
+    assert.equal(seeded1.role, 'admin');
+
+    // Idempotent second call does not duplicate or fail
+    const seeded2 = await seedAdmin();
+    assert.equal(seeded2._id.toString(), seeded1._id.toString());
+
+    const adminLogin = await apiRequest('/auth/login', {
+      method: 'POST',
+      body: { email: 'admin@stocksmart.local', password: 'AdminPassword123' },
+    });
+    assert.equal(adminLogin.status, 200);
+    assert.equal(adminLogin.body.data.user.role, 'admin');
+    assert.equal(adminLogin.body.data.user.password, undefined);
   });
 
   const failed = results.filter((r) => !r.passed);

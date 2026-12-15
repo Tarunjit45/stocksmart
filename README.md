@@ -92,6 +92,12 @@ Copy the example files and configure your secrets before running:
 | `JWT_SECRET` | Secret used to sign/verify JWTs | `replace_with_a_long_random_secret_string` |
 | `JWT_EXPIRES_IN` | JWT lifetime | `7d` |
 | `CLIENT_ORIGIN` | Allowed frontend origin for CORS | `http://localhost:5173` |
+| `ADMIN_NAME` | Optional seeded admin display name | `StockSmart Admin` |
+| `ADMIN_SHOP_NAME` | Optional seeded admin shop name | `StockSmart HQ` |
+| `ADMIN_EMAIL` | Optional seeded admin login email | `admin@stocksmart.local` |
+| `ADMIN_PASSWORD` | Optional seeded admin password (min 6 chars) | `replace_with_admin_password` |
+
+When `ADMIN_EMAIL` and `ADMIN_PASSWORD` are set in `server/.env`, the server automatically seeds the `admin` account on startup (or you can run `npm run seed:admin` in `server/`). Password inputs on Login and Register include an eye visibility toggle button.
 
 ### `client/.env` (see `client/.env.example`)
 | Variable | Description | Example |

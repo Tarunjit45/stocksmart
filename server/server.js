@@ -1,6 +1,7 @@
 require('dotenv').config();
 const app = require('./app');
 const { connectDB, supportsTransactions } = require('./config/db');
+const { seedAdmin } = require('./utils/seedAdmin');
 
 const PORT = process.env.PORT || 5000;
 
@@ -12,6 +13,10 @@ async function startServer() {
 
   try {
     await connectDB();
+    const admin = await seedAdmin();
+    if (admin) {
+      console.log(`Admin account ready: ${admin.email}`);
+    }
     console.log(
       `MongoDB connected (transactions ${supportsTransactions() ? 'enabled (replica set)' : 'disabled (standalone fallback)'})`
     );
