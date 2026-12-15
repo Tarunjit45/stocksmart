@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import Loader from './components/common/Loader';
+import Landing from './pages/Landing';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import Dashboard from './pages/Dashboard';
@@ -8,6 +9,14 @@ import Products from './pages/Products';
 import ProductDetails from './pages/ProductDetails';
 import Sales from './pages/Sales';
 import NotFound from './pages/NotFound';
+
+function HomeRoute() {
+  const { isAuthenticated, loading } = useAuth();
+  if (loading) {
+    return <Loader fullScreen message="Loading StockSmart..." />;
+  }
+  return isAuthenticated ? <Dashboard /> : <Landing />;
+}
 
 function ProtectedRoute({ children }) {
   const { isAuthenticated, loading } = useAuth();
@@ -36,6 +45,7 @@ export default function App() {
     <AuthProvider>
       <BrowserRouter>
         <Routes>
+          <Route path="/" element={<HomeRoute />} />
           <Route
             path="/login"
             element={
@@ -53,14 +63,6 @@ export default function App() {
             }
           />
 
-          <Route
-            path="/"
-            element={
-              <ProtectedRoute>
-                <Dashboard />
-              </ProtectedRoute>
-            }
-          />
           <Route
             path="/products"
             element={
