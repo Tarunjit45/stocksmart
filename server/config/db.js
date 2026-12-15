@@ -32,8 +32,13 @@ function supportsTransactions() {
   return Boolean(cachedSupportsTransactions);
 }
 
+function isDbConnected() {
+  return mongoose.connection.readyState === 1;
+}
+
 module.exports = {
   connectDB,
   detectTransactionSupport,
   supportsTransactions,
+  isDbConnected,
 };

@@ -34,6 +34,16 @@ export function AuthProvider({ children }) {
     fetchCurrentUser();
   }, [fetchCurrentUser]);
 
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      logout();
+    };
+    window.addEventListener('stocksmart:unauthorized', handleUnauthorized);
+    return () => {
+      window.removeEventListener('stocksmart:unauthorized', handleUnauthorized);
+    };
+  }, [logout]);
+
   const login = async (email, password) => {
     const res = await api.post('/auth/login', { email, password });
     const { token: newToken, user: loggedUser } = res.data.data;

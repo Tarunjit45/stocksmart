@@ -249,6 +249,36 @@ async function runTests() {
     assert.equal(formatINR(135600), '₹1,356.00');
     assert.equal(formatINR(123456750), '₹12,34,567.50');
     assert.equal(formatINR(76271), '₹762.71');
+
+    // Mass-assignment & price-tampering protection checks
+    const tamperedCreate = await apiRequest('/products', {
+      method: 'POST',
+      token: tokenA,
+      body: {
+        name: 'Tamper Guard',
+        sku: 'ELE-0200-9',
+        category: 'Electronics',
+        sellingPrice: 10000,
+        quantity: 999,
+        stockValue: 999999,
+      },
+    });
+    assert.equal(tamperedCreate.status, 201);
+    assert.equal(tamperedCreate.body.data.quantity, 0);
+    assert.equal(tamperedCreate.body.data.stockValue, 0);
+
+    const tamperedUpdate = await apiRequest(`/products/${tamperedCreate.body.data._id}`, {
+      method: 'PUT',
+      token: tokenA,
+      body: {
+        name: 'Tamper Guard Updated',
+        quantity: 500,
+        stockValue: 50000,
+      },
+    });
+    assert.equal(tamperedUpdate.status, 200);
+    assert.equal(tamperedUpdate.body.data.quantity, 0);
+    assert.equal(tamperedUpdate.body.data.stockValue, 0);
   });
 
   await test('Test C: Concurrent Sales Protection (Promise.all)', async () => {

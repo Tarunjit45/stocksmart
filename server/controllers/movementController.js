@@ -358,7 +358,21 @@ async function executeAtomicPipelineMovement(productId, userId, input) {
   }
 
   const effect = computeMovementEffect(preUpdateProduct, input);
-  const movement = await Movement.create(effect.movementFields);
+  const deltaQty = effect.newQty - preUpdateProduct.quantity;
+  const deltaValue = effect.newValue - preUpdateProduct.stockValue;
+
+  let movement;
+  try {
+    movement = await Movement.create(effect.movementFields);
+  } catch (err) {
+    // Compensating rollback in standalone mode so Product is not left inconsistent
+    await Product.updateOne(
+      { _id: productId, owner: userId },
+      { $inc: { quantity: -deltaQty, stockValue: -deltaValue } }
+    ).catch(() => {});
+    throw err;
+  }
+
   const updatedProduct = await Product.findById(productId);
 
   return { product: updatedProduct, movement };

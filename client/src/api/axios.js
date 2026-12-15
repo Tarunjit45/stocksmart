@@ -27,6 +27,7 @@ api.interceptors.response.use(
       const requestUrl = error.config?.url || '';
       if (!requestUrl.includes('/auth/login') && !requestUrl.includes('/auth/register')) {
         localStorage.removeItem(TOKEN_KEY);
+        window.dispatchEvent(new Event('stocksmart:unauthorized'));
       }
     }
     return Promise.reject(error);
